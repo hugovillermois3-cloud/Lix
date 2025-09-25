@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Morpion — Fun.Games</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#ffcc00;
+      --muted:#94a3b8;
+      --x-color:#ef4444;
+      --o-color:#3b82f6;
+      --glass: rgba(255,255,255,0.03);
+    }
+    html,body{height:100%;}
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,var(--bg), #081122 80%);
+      color:#e6eef8;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:20px;
+    }
+    .container{
+      width:100%;
+      max-width:820px;
+      background:linear-gradient(180deg,var(--card), #06101a);
+      border-radius:16px;
+      box-shadow:0 10px 30px rgba(2,6,23,0.6);
+      padding:20px;
+      display:grid;
+      grid-template-columns:1fr 320px;
+      gap:20px;
+    }
+    header{grid-column:1 / -1; display:flex; align-items:center; gap:12px}
+    .logo{
+      width:52px;height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--glass);backdrop-filter:blur(6px);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .logo svg{width:34px;height:34px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .board-wrap{display:flex;flex-direction:column;align-items:center;gap:16px;padding:18px}
+    .board{
+      width:min(480px,92vw);
+      aspect-ratio:1/1;
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      grid-template-rows:repeat(3,1fr);
+      gap:8px;
+      padding:8px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);
+      border-radius:12px;
+    }
+    .cell{
+      background:linear-gradient(180deg, rgba(255,255,255,0.01), rgba(255,255,255,0.0));
+      border-radius:8px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:48px;font-weight:700;color:var(--muted);
+      user-select:none;cursor:pointer;transition:transform .12s ease, background .12s ease;
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .cell:hover{transform:translateY(-4px)}
+
+    .cell.x{color:var(--x-color)}
+    .cell.o{color:var(--o-color)}
+
+    .win {
+      animation: winFlash 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes winFlash {
+      from { background:rgba(255,204,0,0.15); transform:scale(1.05); }
+      to { background:rgba(255,204,0,0.35); transform:scale(1); }
+    }
+
+    .panel{padding:18px;background:linear-gradient(180deg, rgba(255,255,255,0.02), transparent);border-radius:12px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+    .status{font-size:15px}
+    .score{display:flex;gap:8px;align-items:center}
+    .score .block{flex:1;padding:10px;border-radius:8px;background:rgba(255,255,255,0.02);text-align:center}
+    .controls{display:flex;gap:8px}
+    button{background:var(--accent);border:none;padding:10px 12px;border-radius:10px;color:#071022;font-weight:700;cursor:pointer}
+    button.secondary{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted);font-weight:600}
+    .small{padding:8px 10px;font-size:13px}
+
+    footer{grid-column:1 / -1;text-align:center;color:var(--muted);font-size:12px;margin-top:6px}
+
+    @media (max-width:820px){
+      .container{grid-template-columns:1fr;}
+      .panel{order:2}
+      .board-wrap{order:1}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="application" aria-label="Jeu de morpion">
+    <header>
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+          <rect x="2" y="6" width="20" height="12" rx="3" fill="var(--accent)" />
+        </svg>
+      </div>
+      <div>
+        <h1>Fun.Games — Morpion</h1>
+        <p class="lead">Affronte un ami ou l'ordinateur !</p>
+      </div>
+    </header>
+
+    <section class="board-wrap">
+      <div class="board" id="board" role="grid"></div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <button id="restart" class="small">🔄 Recommencer</button>
+        <button id="undo" class="small secondary">↶ Annuler</button>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <div class="status" id="status">Joueur actuel : <strong id="player">X</strong></div>
+      <div class="score">
+        <div class="block">X : <span id="scoreX">0</span></div>
+        <div class="block">Matchs nuls : <span id="scoreDraw">0</span></div>
+        <div class="block">O : <span id="scoreO">0</span></div>
+      </div>
+      <div>
+        <label><input type="checkbox" id="vsAI"> Jouer contre l'ordinateur (O)</label>
+      </div>
+    </aside>
+
+    <footer>Créé avec ♥ par Fun.Games</footer>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById('board');
+    const statusEl = document.getElementById('status');
+    const playerEl = document.getElementById('player');
+    const restartBtn = document.getElementById('restart');
+    const undoBtn = document.getElementById('undo');
+    const vsAI = document.getElementById('vsAI');
+    const scoreXEl = document.getElementById('scoreX');
+    const scoreOEl = document.getElementById('scoreO');
+    const scoreDrawEl = document.getElementById('scoreDraw');
+
+    let cells = [];
+    let board = Array(9).fill(null);
+    let currentPlayer = 'X';
+    let gameOver = false;
+    let scores = {X:0,O:0,draw:0};
+
+    const wins = [
+      [0,1,2],[3,4,5],[6,7,8],
+      [0,3,6],[1,4,7],[2,5,8],
+      [0,4,8],[2,4,6]
+    ];
+
+    function createBoard(){
+      boardEl.innerHTML = '';
+      cells = [];
+      for(let i=0;i<9;i++){
+        const c = document.createElement('div');
+        c.className = 'cell';
+        c.dataset.index = i;
+        c.addEventListener('click', ()=> onCellClick(i));
+        boardEl.appendChild(c);
+        cells.push(c);
+      }
+      updateUI();
+    }
+
+    function onCellClick(i){
+      if(gameOver || board[i]) return;
+      playMove(i, currentPlayer);
+      if(vsAI.checked && !gameOver && currentPlayer==='O'){
+        setTimeout(aiMove,400);
+      }
+    }
+
+    function playMove(i, player){
+      board[i] = player;
+      renderCell(i);
+      if(checkWin(player)){
+        gameOver = true;
+        scores[player]++;
+        updateScores();
+        statusEl.textContent = `${player} gagne !`;
+        highlightWin(player);
+        return;
+      }
+      if(board.every(Boolean)){
+        gameOver = true;
+        scores.draw++;
+        updateScores();
+        statusEl.textContent = 'Match nul.';
+        return;
+      }
+      currentPlayer = player==='X'?'O':'X';
+      updateUI();
+    }
+
+    function aiMove(){
+      let move = findBestMove('O') || findBestMove('X') || randomMove();
+      if(move!==null) playMove(move,'O');
+    }
+
+    function findBestMove(player){
+      for(const combo of wins){
+        const vals = combo.map(i=>board[i]);
+        if(vals.filter(v=>v===player).length===2 && vals.includes(null)){
+          return combo[vals.indexOf(null)];
+        }
+      }
+      return null;
+    }
+
+    function randomMove(){
+      const empty = board.map((v,i)=>v?null:i).filter(v=>v!==null);
+      if(empty.length===0) return null;
+      return empty[Math.floor(Math.random()*empty.length)];
+    }
+
+    function renderCell(i){
+      cells[i].textContent = board[i]||'';
+      cells[i].classList.toggle('x', board[i]==='X');
+      cells[i].classList.toggle('o', board[i]==='O');
+    }
+
+    function checkWin(player){
+      return wins.some(combo => combo.every(i => board[i]===player));
+    }
+
+    function highlightWin(player){
+      const combo = wins.find(c => c.every(i=>board[i]===player));
+      if(!combo) return;
+      combo.forEach(i=>{
+        cells[i].classList.add('win');
+      });
+    }
+
+    function updateUI(){
+      playerEl.textContent = currentPlayer;
+      statusEl.textContent = `Joueur actuel : ${currentPlayer}`;
+    }
+
+    function updateScores(){
+      scoreXEl.textContent = scores.X;
+      scoreOEl.textContent = scores.O;
+      scoreDrawEl.textContent = scores.draw;
+    }
+
+    function restart(){
+      board = Array(9).fill(null);
+      gameOver=false;
+      currentPlayer='X';
+      cells.forEach(c=>{c.textContent='';c.classList.remove('win','x','o');});
+      updateUI();
+    }
+
+    restartBtn.addEventListener('click',restart);
+
+    createBoard();
+    updateScores();
+  </script>
+</body>
+</html>
